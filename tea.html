@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>港口货流网络平衡仿真</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      background: #f0f4f8;
+      padding: 20px;
+      color: #2d3748;
+    }
+    h1 {
+      text-align: center;
+      color: #1a3a5c;
+      margin-bottom: 6px;
+      font-size: 24px;
+    }
+    .subtitle {
+      text-align: center;
+      color: #4a5568;
+      font-size: 14px;
+      margin-bottom: 20px;
+    }
+    .container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      max-width: 1300px;
+      margin: 0 auto;
+    }
+    .panel {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    }
+    .left { flex: 1 1 520px; }
+    .right { flex: 1 1 480px; }
+
+    /* 控制面板 */
+    .control-group { margin-bottom: 16px; }
+    .control-group > label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 6px;
+      color: #2c5282;
+      font-size: 14px;
+    }
+    .slider-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .slider-container input[type=range] { flex: 1; accent-color: #4299e1; }
+    .value-display {
+      min-width: 55px;
+      text-align: right;
+      font-weight: bold;
+      color: #e53e3e;
+      font-size: 15px;
+    }
+
+    /* 场景按钮 */
+    .scenario-buttons {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+    .scenario-buttons button {
+      flex: 1;
+      min-width: 90px;
+      padding: 8px 6px;
+      border: 2px solid #cbd5e0;
+      background: white;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+      color: #4a5568;
+      transition: all 0.15s;
+    }
+    .scenario-buttons button:hover { border-color: #4299e1; color: #2b6cb0; }
+    .scenario-buttons button.active {
+      border-color: #4299e1;
+      background: #ebf8ff;
+      color: #2b6cb0;
+    }
+
+    /* 状态框 */
+    .status-box {
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin: 10px 0;
+      font-weight: bold;
+      font-size: 14px;
+    }
+    .status-green { background: #c6f6d5; color: #22543d; border-left: 4px solid #38a169; }
+    .status-red { background: #fed7d7; color: #9b2c2c; border-left: 4px solid #e53e3e; }
+    .status-yellow { background: #fefcbf; color: #744210; border-left: 4px solid #d69e2e; }
+    .status-blue { background: #bee3f8; color: #2a4365; border-left: 4px solid #4299e1; }
+
+    /* 标签页 */
+    .tab-bar {
+      display: flex;
+      gap: 4px;
+      margin-top: 16px;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    .tab {
+      padding: 8px 16px;
+      background: #edf2f7;
+      border-radius: 8px 8px 0 0;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: bold;
+      color: #718096;
+      transition: all 0.15s;
+    }
+    .tab:hover { background: #e2e8f0; }
+    .tab.active { background: #4299e1; color: white; }
+    .tab-content { display: none; padding-top: 14px; }
+    .tab-content.active { display: block; }
+
+    /* 方程与矩阵 */
+    .equation-display {
+      background: #f7fafc;
+      border-radius: 8px;
+      padding: 14px;
+      font-family: "Cambria Math", "Times New Roman", serif;
+      font-size: 15px;
+      line-height: 2;
+    }
+    .matrix-display {
+      background: #1a202c;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 14px;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 14px;
+      line-height: 1.9;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .solution-box {
+      background: #ebf8ff;
+      border-radius: 8px;
+      padding: 16px;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+    .solution-box ul { padding-left: 20px; margin: 8px 0; }
+    .solution-box li { margin: 4px 0; }
+
+    /* 网络 SVG */
+    #network-svg { width: 100%; height: auto; display: block; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 12px;
+      font-size: 13px;
+      color: #4a5568;
+    }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .legend-color { width: 14px; height: 14px; border-radius: 50%; }
+
+    .node-label {
+      font-size: 12px;
+      fill: #2d3748;
+    }
+    .check-hint {
+      font-size: 13px;
+      color: #4a5568;
+      margin-top: 8px;
+      padding: 8px 12px;
+      background: #f7fafc;
+      border-radius: 6px;
+      border-left: 3px solid #a0aec0;
+    }
+  </style>
+</head>
+<body>
+
+<h1>港口货流网络平衡仿真</h1>
+<p class="subtitle">调节外部流量，观察网络平衡状态，理解线性方程组的建立、求解与解的判定</p>
+
+<div class="container">
+  <!-- 左侧：网络拓扑 -->
+  <div class="panel left">
+    <h3 style="color:#2c5282;margin-bottom:12px;font-size:16px;">📐 港口网络拓扑</h3>
+    <svg id="network-svg" viewBox="0 0 600 400">
+      <defs>
+        <marker id="arrowBlue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0, 10 3.5, 0 7" fill="#4299e1"/>
+        </marker>
+        <marker id="arrowGreen" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0, 10 3.5, 0 7" fill="#38a169"/>
+        </marker>
+        <marker id="arrowRed" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0, 10 3.5, 0 7" fill="#e53e3e"/>
+        </marker>
+      </defs>
+
+      <!-- 外部流入 A（顶部） -->
+      <line id="ext-in-A" x1="300" y1="10" x2="300" y2="48" stroke="#38a169" stroke-width="3" marker-end="url(#arrowGreen)"/>
+      <text id="ext-in-A-label" x="310" y="30" font-size="13" fill="#38a169" font-weight="bold">α=100</text>
+
+      <!-- 外部流出 B（左侧） -->
+      <line id="ext-out-B" x1="112" y1="280" x2="40" y2="280" stroke="#e53e3e" stroke-width="3" marker-end="url(#arrowRed)"/>
+      <text id="ext-out-B-label" x="12" y="270" font-size="13" fill="#e53e3e" font-weight="bold">β=20</text>
+
+      <!-- 外部流出 C（右侧） -->
+      <line id="ext-out-C" x1="488" y1="280" x2="560" y2="280" stroke="#e53e3e" stroke-width="3" marker-end="url(#arrowRed)"/>
+      <text id="ext-out-C-label" x="522" y="270" font-size="13" fill="#e53e3e" font-weight="bold">γ=80</text>
+
+      <!-- 内部边 A→B -->
+      <line id="edge-AB" x1="280" y1="95" x2="162" y2="258" stroke="#4299e1" stroke-width="3" marker-end="url(#arrowBlue)"/>
+      <text id="edge-AB-label" x="170" y="165" font-size="13" fill="#2b6cb0" font-weight="bold">x₁ = ?</text>
+
+      <!-- 内部边 B→C -->
+      <line id="edge-BC" x1="168" y1="290" x2="432" y2="290" stroke="#4299e1" stroke-width="3" marker-end="url(#arrowBlue)"/>
+      <text id="edge-BC-label" x="280" y="315" font-size="13" fill="#2b6cb0" font-weight="bold">x₂ = ?</text>
+
+      <!-- 内部边 C→A -->
+      <line id="edge-CA" x1="440" y1="258" x2="322" y2="95" stroke="#4299e1" stroke-width="3" marker-end="url(#arrowBlue)"/>
+      <text id="edge-CA-label" x="395" y="165" font-size="13" fill="#2b6cb0" font-weight="bold">x₃ = ?</text>
+
+      <!-- 节点 A -->
+      <circle id="node-A" cx="300" cy="70" r="28" fill="#68d391" stroke="#2f855a" stroke-width="3"/>
+      <text x="300" y="76" text-anchor="middle" font-size="16" fill="white" font-weight="bold">A</text>
+      <text id="balance-A" x="300" y="128" text-anchor="middle" font-size="11" fill="#2d3748">平衡 ✓</text>
+
+      <!-- 节点 B -->
+      <circle id="node-B" cx="140" cy="280" r="28" fill="#68d391" stroke="#2f855a" stroke-width="3"/>
+      <text x="140" y="286" text-anchor="middle" font-size="16" fill="white" font-weight="bold">B</text>
+      <text id="balance-B" x="140" y="332" text-anchor="middle" font-size="11" fill="#2d3748">平衡 ✓</text>
+
+      <!-- 节点 C -->
+      <circle id="node-C" cx="460" cy="280" r="28" fill="#68d391" stroke="#2f855a" stroke-width="3"/>
+      <text x="460" y="286" text-anchor="middle" font-size="16" fill="white" font-weight="bold">C</text>
+      <text id="balance-C" x="460" y="332" text-anchor="middle" font-size="11" fill="#2d3748">平衡 ✓</text>
+    </svg>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-color" style="background:#68d391;"></div>节点平衡</div>
+      <div class="legend-item"><div class="legend-color" style="background:#fc8181;"></div>节点失衡</div>
+      <div class="legend-item"><div class="legend-color" style="background:#4299e1;"></div>内部通道流量</div>
+      <div class="legend-item"><div class="legend-color" style="background:#38a169;"></div>外部流入</div>
+      <div class="legend-item"><div class="legend-color" style="background:#e53e3e;"></div>外部流出</div>
+    </div>
+
+    <div class="check-hint">
+      💡 <strong>提示：</strong>绿色节点表示流入=流出；红色节点表示流量不平衡。网络总流入必须等于总流出，否则方程组无解。
+    </div>
+  </div>
+
+  <!-- 右侧：控制与求解 -->
+  <div class="panel right">
+    <h3 style="color:#2c5282;margin-bottom:12px;font-size:16px;">🎛️ 外部流量设置</h3>
+
+    <!-- 快捷场景 -->
+    <div class="scenario-buttons">
+      <button id="btn-infinite" onclick="setScenario('infinite')">无穷多解</button>
+      <button id="btn-unique" onclick="setScenario('unique')">唯一解</button>
+      <button id="btn-none" onclick="setScenario('none')">无解</button>
+    </div>
+
+    <!-- 滑块 -->
+    <div class="control-group">
+      <label>α：外部流入节点 A（船到港量）</label>
+      <div class="slider-container">
+        <input type="range" id="slider-alpha" min="0" max="200" value="100" step="5" oninput="updateAll()">
+        <span id="val-alpha" class="value-display">100</span>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <label>β：外部流出节点 B（B→外部市场）</label>
+      <div class="slider-container">
+        <input type="range" id="slider-beta" min="0" max="200" value="20" step="5" oninput="updateAll()">
+        <span id="val-beta" class="value-display">20</span>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <label>γ：外部流出节点 C（C→外部市场）</label>
+      <div class="slider-container">
+        <input type="range" id="slider-gamma" min="0" max="200" value="80" step="5" oninput="updateAll()">
+        <span id="val-gamma" class="value-display">80</span>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+        <input type="checkbox" id="fix-x3" onchange="updateAll()">
+        固定 x₃（C→A）为已知值 = <span id="val-x3fixed" style="color:#e53e3e;">40</span>
+      </label>
+      <div class="slider-container" style="margin-top:6px;">
+        <input type="range" id="slider-x3" min="0" max="200" value="40" step="5" oninput="updateAll()" disabled>
+        <span id="val-x3s" class="value-display" style="color:#a0aec0;">40</span>
+      </div>
+    </div>
+
+    <!-- 一致性提示 -->
+    <div id="consistency-box"></div>
+
+    <!-- 标签页 -->
+    <div class="tab-bar">
+      <div class="tab active" onclick="switchTab('equations')">📝 方程组</div>
+      <div class="tab" onclick="switchTab('gauss')">🔢 高斯消元</div>
+      <div class="tab" onclick="switchTab('solution')">✅ 解的判定</div>
+    </div>
+
+    <div id="tab-equations" class="tab-content active">
+      <div class="equation-display" id="equations-display"></div>
+    </div>
+
+    <div id="tab-gauss" class="tab-content">
+      <div class="matrix-display" id="gauss-display"></div>
+    </div>
+
+    <div id="tab-solution" class="tab-content">
+      <div class="solution-box" id="solution-display"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelector(`[onclick="switchTab('${name}')"]`).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+function setScenario(type) {
+  const $ = id => document.getElementById(id);
+  document.querySelectorAll('.scenario-buttons button').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn-' + type).classList.add('active');
+
+  if (type === 'infinite') {
+    $('slider-alpha').value = 100;
+    $('slider-beta').value = 20;
+    $('slider-gamma').value = 80;
+    $('fix-x3').checked = false;
+  } else if (type === 'unique') {
+    $('slider-alpha').value = 100;
+    $('slider-beta').value = 20;
+    $('slider-gamma').value = 80;
+    $('fix-x3').checked = true;
+    $('slider-x3').value = 40;
+  } else if (type === 'none') {
+    $('slider-alpha').value = 130;
+    $('slider-beta').value = 20;
+    $('slider-gamma').value = 80;
+    $('fix-x3').checked = false;
+  }
+  updateAll();
+}
+
+function updateAll() {
+  const $ = id => document.getElementById(id);
+
+  const alpha = parseFloat($('slider-alpha').value);
+  const beta = parseFloat($('slider-beta').value);
+  const gamma = parseFloat($('slider-gamma').value);
+  const fixX3 = $('fix-x3').checked;
+  const x3fixed = parseFloat($('slider-x3').value);
+
+  // 滑块状态
+  $('slider-x3').disabled = !fixX3;
+  $('slider-x3').style.accentColor = fixX3 ? '#4299e1' : '#cbd5e0';
+
+  // 数值显示
+  $('val-alpha').textContent = alpha;
+  $('val-beta').textContent = beta;
+  $('val-gamma').textContent = gamma;
+  $('val-x3fixed').textContent = x3fixed;
+  $('val-x3s').textContent = x3fixed;
+  $('val-x3s').style.color = fixX3 ? '#e53e3e' : '#a0aec0';
+
+  // SVG 标签
+  $('ext-in-A-label').textContent = 'α=' + alpha;
+  $('ext-out-B-label').textContent = 'β=' + beta;
+  $('ext-out-C-label').textContent = 'γ=' + gamma;
+
+  // 一致性判断
+  // 流量守恒：总外部流入 = 总外部流出
+  // α = β + γ
+  const consistent = (alpha === beta + gamma);
+
+  let solutionType, solution;
+  if (!consistent) {
+    solutionType = 'none';
+    solution = null;
+  } else if (fixX3) {
+    solutionType = 'unique';
+    const x1 = alpha + x3fixed;
+    const x2 = x1 - beta;
+    solution = { x1, x2, x3: x3fixed };
+  } else {
+    solutionType = 'infinite';
+    solution = null;
+  }
+
+  // 更新节点颜色与状态
+  if (!consistent) {
+    updateNode('node-A', false, '失衡 ✗');
+    updateNode('node-B', false, '失衡 ✗');
+    updateNode('node-C', false, '失衡 ✗');
+  } else if (solutionType === 'unique') {
+    updateNode('node-A', true, '平衡 ✓');
+    updateNode('node-B', true, '平衡 ✓');
+    updateNode('node-C', true, '平衡 ✓');
+  } else {
+    updateNode('node-A', true, '平衡 ✓');
+    updateNode('node-B', true, '平衡 ✓');
+    updateNode('node-C', true, '平衡 ✓');
+  }
+
+  // 更新边标签
+  if (solutionType === 'unique') {
+    $('edge-AB-label').textContent = 'x₁ = ' + solution.x1;
+    $('edge-BC-label').textContent = 'x₂ = ' + solution.x2;
+    $('edge-CA-label').textContent = 'x₃ = ' + solution.x3;
+  } else if (solutionType === 'infinite') {
+    $('edge-AB-label').textContent = 'x₁ = ' + alpha + ' + t';
+    $('edge-BC-label').textContent = 'x₂ = ' + (alpha - beta) + ' + t';
+    $('edge-CA-label').textContent = 'x₃ = t';
+  } else {
+    $('edge-AB-label').textContent = 'x₁ = ?';
+    $('edge-BC-label').textContent = 'x₂ = ?';
+    $('edge-CA-label').textContent = 'x₃ = ?';
+  }
+
+  // 一致性提示框
+  const cbox = $('consistency-box');
+  if (consistent) {
+    cbox.innerHTML = '<div class="status-box status-green">✓ 网络流量平衡：α = β + γ = ' + (beta + gamma) + '</div>';
+  } else {
+    cbox.innerHTML = '<div class="status-box status-red">✗ 网络流量不平衡：α = ' + alpha + ' ≠ β + γ = ' + (beta + gamma) + '</div>';
+  }
+
+  // 方程组显示
+  renderEquations(alpha, beta, gamma, fixX3, x3fixed);
+  // 高斯消元
+  renderGauss(alpha, beta, gamma, fixX3, x3fixed, consistent);
+  // 解的判定
+  renderSolution(alpha, beta, gamma, fixX3, x3fixed, consistent, solutionType, solution);
+}
+
+function updateNode(id, balanced, text) {
+  const node = document.getElementById(id);
+  if (balanced) {
+    node.setAttribute('fill', '#68d391');
+    node.setAttribute('stroke', '#2f855a');
+  } else {
+    node.setAttribute('fill', '#fc8181');
+    node.setAttribute('stroke', '#c53030');
+  }
+  document.getElementById('balance-' + id.split('-')[1]).textContent = text;
+}
+
+function renderEquations(alpha, beta, gamma, fixX3, x3fixed) {
+  let html = '<strong style="color:#2c5282;">节点流量平衡方程：</strong><br><br>';
+  html += `节点 A：α + x₃ = x₁  →  x₁ − x₃ = ${alpha}<br>`;
+  html += `节点 B：x₁ = x₂ + β  →  x₁ − x₂ = ${beta}<br>`;
+  html += `节点 C：x₂ = x₃ + γ  →  x₂ − x₃ = ${gamma}<br>`;
+  html += '<br><strong style="color:#2c5282;">增广矩阵：</strong><br>';
+  html += `<span style="font-family:monospace;">⎡ 1  0 −1 | ${alpha} ⎤<br>`;
+  html += `⎢ 1 −1  0 | ${beta} ⎥<br>`;
+  html += `⎣ 0  1 −1 | ${gamma} ⎦</span>`;
+  if (fixX3) {
+    html += `<br><br><strong style="color:#2c5282;">已知条件：</strong>x₃ = ${x3fixed}（C→A 通道固定流量）`;
+  }
+  document.getElementById('equations-display').innerHTML = html;
+}
+
+function renderGauss(alpha, beta, gamma, fixX3, x3fixed, consistent) {
+  const b2 = beta - alpha;
+  const b3 = gamma + beta - alpha;
+  let g = '<strong style="color:#63b3ed;">高斯消元过程：</strong>\n\n';
+  g += '初始增广矩阵：\n';
+  g += `⎡ 1  0 −1 | ${alpha} ⎤\n`;
+  g += `⎢ 1 −1  0 | ${beta} ⎥\n`;
+  g += `⎣ 0  1 −1 | ${gamma} ⎦\n\n`;
+
+  g += 'R₂ ← R₂ − R₁：\n';
+  g += `⎡ 1  0 −1 | ${alpha} ⎤\n`;
+  g += `⎢ 0 −1  1 | ${b2} ⎥\n`;
+  g += `⎣ 0  1 −1 | ${gamma} ⎦\n\n`;
+
+  g += 'R₃ ← R₃ + R₂：\n';
+  g += `⎡ 1  0 −1 | ${alpha} ⎤\n`;
+  g += `⎢ 0 −1  1 | ${b2} ⎥\n`;
+  g += `⎣ 0  0  0 | ${b3} ⎦\n\n`;
+
+  if (b3 === 0) {
+    g += '✓ 第三行化为 [0 0 0 | 0]，方程组相容\n';
+    g += '秩 r(A) = r(A|b) = 2 < n = 3';
+    if (fixX3) {
+      g += '\n固定 x₃ 后，方程数足够，可得唯一解';
+    } else {
+      g += '\n存在 1 个自由变量，有无穷多解';
+    }
+  } else {
+    g += `✗ 第三行化为 [0 0 0 | ${b3}]，其中 ${b3} ≠ 0\n`;
+    g += '秩 r(A) = 2，r(A|b) = 3，r(A) ≠ r(A|b)，方程组不相容';
+  }
+
+  document.getElementById('gauss-display').textContent = g;
+}
+
+function renderSolution(alpha, beta, gamma, fixX3, x3fixed, consistent, solutionType, solution) {
+  let html = '';
+
+  if (solutionType === 'none') {
+    html += '<div class="status-box status-red">✗ 无解</div>';
+    html += `<p><strong>原因：</strong>总外部流入（α=${alpha}）≠ 总外部流出（β+γ=${beta + gamma}），网络流量无法平衡。</p>`;
+    html += '<p><strong>物理意义：</strong>港口现有数据在物理上无法实现平衡——要么有货物"凭空产生"，要么有货物"凭空消失"。需要调整外部流量数据。</p>';
+    html += '<p><strong>教学提示：</strong>无解说明已知数据存在矛盾。在真实的港口调度中，这意味着数据录入可能有误，或者需要重新评估外部需求。</p>';
+  } else if (solutionType === 'infinite') {
+    html += '<div class="status-box status-yellow">∞ 无穷多解</div>';
+    html += '<p><strong>原因：</strong>总流入 = 总流出，方程组相容，但秩 r(A)=2 < n=3，存在 1 个自由变量。</p>';
+    html += '<p><strong>通解形式：</strong>令 x₃ = t（t 为参数），则：</p>';
+    html += `<div style="margin-left:20px;font-family:monospace;font-size:15px;background:#fff;padding:10px;border-radius:6px;">`;
+    html += `x₁ = ${alpha} + t<br>x₂ = ${alpha - beta} + t<br>x₃ = t</div>`;
+    html += '<p style="margin-top:12px;"><strong>物理意义：</strong>存在无穷多种可行的调度方案。例如：</p><ul>';
+    const tValues = [0, 20, 40, 60];
+    for (const t of tValues) {
+      const x1 = alpha + t;
+      const x2 = x1 - beta;
+      if (x1 >= 0 && x2 >= 0 && t >= 0) {
+        html += `<li>取 x₃ = ${t}，则 x₁ = ${x1}，x₂ = ${x2}（可行方案）</li>`;
+      }
+    }
+    html += '</ul>';
+    html += '<p><strong>如何得到唯一解？</strong>勾选"固定 x₃"即可引入额外约束，或在实际调度中增加成本最小化等优化目标。</p>';
+  } else {
+    html += '<div class="status-box status-green">✓ 唯一解</div>';
+    html += `<p><strong>原因：</strong>总流入 = 总流出，且 x₃ 固定为 ${x3fixed}，未知数减少，方程数足够。</p>`;
+    html += '<p><strong>解：</strong></p>';
+    html += `<div style="margin-left:20px;font-family:monospace;font-size:17px;background:#fff;padding:12px;border-radius:6px;">`;
+    html += `x₁ = ${solution.x1}  （A→B 流量）<br>`;
+    html += `x₂ = ${solution.x2}  （B→C 流量）<br>`;
+    html += `x₃ = ${solution.x3}  （C→A 流量）</div>`;
+    html += '<p style="margin-top:12px;"><strong>验证：</strong></p><ul>';
+    html += `<li>节点 A：${alpha} + ${solution.x3} = ${alpha + solution.x3}，x₁ = ${solution.x1} ✓</li>`;
+    html += `<li>节点 B：${solution.x1} = ${solution.x2} + ${beta} = ${solution.x2 + beta} ✓</li>`;
+    html += `<li>节点 C：${solution.x2} = ${solution.x3} + ${gamma} = ${solution.x3 + gamma} ✓</li>`;
+    html += '</ul>';
+  }
+
+  document.getElementById('solution-display').innerHTML = html;
+}
+
+// 初始化
+updateAll();
+</script>
+
+</body>
+</html>
